@@ -45,3 +45,11 @@ php artisan boost:install
 
 Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
 </laravel-boost-guidelines>
+
+## KAINA Backend Rules
+- Stack: Laravel 13, MySQL (Laragon), integer Rupiah (no float for money).
+- Fill existing migration and model files; do not create duplicate migrations unless required.
+- Avoid repository patterns, over-abstracted services, or verbose comments.
+- Do not modify vite.config.js PostCSS bypass unless explicitly asked.
+- Verify with `php artisan migrate:fresh --seed` and `php artisan route:list`.
+
