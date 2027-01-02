@@ -36,6 +36,11 @@ class User extends Authenticatable
         return $this->hasMany(Order::class);
     }
 
+    public function cartItems(): HasMany
+    {
+        return $this->hasMany(CartItem::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';

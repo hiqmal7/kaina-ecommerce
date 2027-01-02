@@ -41,7 +41,7 @@
                             <button type="button"
                                     class="flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm"
                                     :class="color === '{{ $variant->color }}' ? 'border-neutral-900' : 'border-neutral-200'"
-                                    @click="color = '{{ $variant->color }}'; size = null; stock = null">
+                                    @click="color = '{{ $variant->color }}'; size = null; variantId = null; stock = null">
                                 <span class="h-3.5 w-3.5 rounded-full border border-neutral-200"
                                       style="background-color: {{ $variant->color_hex }}"></span>
                                 {{ $variant->color }}
@@ -58,7 +58,7 @@
                                     class="rounded-sm border px-3 py-1.5 text-sm disabled:opacity-40"
                                     :disabled="color !== '{{ $variant->color }}' || {{ $variant->stock }} < 1"
                                     :class="size === '{{ $variant->size }}' && color === '{{ $variant->color }}' ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-200'"
-                                    @click="select('{{ $variant->color }}', '{{ $variant->size }}', {{ $variant->price_override ?? $product->base_price }}, {{ $variant->stock }})">
+                                    @click="select('{{ $variant->color }}', '{{ $variant->size }}', {{ $variant->price_override ?? $product->base_price }}, {{ $variant->stock }}, {{ $variant->id }})">
                                     {{ $variant->size }}
                             </button>
                         @endforeach
@@ -67,10 +67,16 @@
                        x-text="stock > 0 ? stock + ' tersedia' : 'Habis'"></p>
                 </div>
 
-                <button type="button" class="mt-6 w-full rounded-sm bg-neutral-900 px-4 py-3 text-sm text-white hover:bg-neutral-700 disabled:opacity-40"
-                        :disabled="!size" @click="alert('Cart menyusul di batch berikutnya')">
-                    Tambah ke Keranjang
-                </button>
+                <form method="POST" action="{{ route('cart.items.store') }}" class="mt-6">
+                    @csrf
+                    <input type="hidden" name="product_variant_id" x-model="variantId">
+                    <input type="hidden" name="qty" value="1">
+                    <button type="submit"
+                            class="w-full rounded-sm bg-neutral-900 px-4 py-3 text-sm text-white hover:bg-neutral-700 disabled:opacity-40"
+                            :disabled="!size">
+                        Tambah ke Keranjang
+                    </button>
+                </form>
             @endif
 
             <div class="mt-8 border-t border-neutral-200 pt-6 text-sm leading-relaxed text-neutral-600">
@@ -88,14 +94,16 @@
             return {
                 color: @js($variants->first()?->color),
                 size: null,
+                variantId: null,
                 price: @js($product->base_price),
                 stock: null,
                 get priceLabel() {
                     return 'Rp ' + Number(this.price).toLocaleString('id-ID');
                 },
-                select(color, size, price, stock) {
+                select(color, size, price, stock, variantId) {
                     this.color = color;
                     this.size = size;
+                    this.variantId = variantId;
                     this.price = price;
                     this.stock = stock;
                 },

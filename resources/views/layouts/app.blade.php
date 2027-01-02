@@ -21,6 +21,7 @@
 
             <div class="flex items-center gap-3 text-sm">
                 @auth
+                    <a href="{{ route('cart.index') }}" class="text-neutral-600 hover:text-neutral-900">Cart</a>
                     @if (auth()->user()->isAdmin())
                         <a href="{{ route('admin.dashboard') }}" class="hidden text-neutral-600 hover:text-neutral-900 sm:inline">Admin</a>
                     @endif
