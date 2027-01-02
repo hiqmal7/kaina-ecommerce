@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ProductVariantController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -42,4 +45,21 @@ Route::middleware('auth')->group(function () {
 
 Route::prefix('admin')->middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('admin.dashboard');
+
+    Route::resource('products', AdminProductController::class)
+        ->only(['index', 'create', 'store', 'edit', 'update', 'destroy'])
+        ->parameters(['products' => 'product'])
+        ->names('admin.products');
+
+    Route::post('/products/{product}/variants', [ProductVariantController::class, 'store'])
+        ->name('admin.variants.store');
+    Route::patch('/products/{product}/variants/{variant}', [ProductVariantController::class, 'update'])
+        ->name('admin.variants.update');
+    Route::delete('/products/{product}/variants/{variant}', [ProductVariantController::class, 'destroy'])
+        ->name('admin.variants.destroy');
+
+    Route::get('/orders', [AdminOrderController::class, 'index'])->name('admin.orders.index');
+    Route::get('/orders/{order}', [AdminOrderController::class, 'show'])->name('admin.orders.show');
+    Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])
+        ->name('admin.orders.status');
 });

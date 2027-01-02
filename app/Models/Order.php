@@ -8,6 +8,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    /**
+     * @var array<string, list<string>>
+     */
+    public const TRANSITIONS = [
+        'pending' => ['paid', 'cancelled'],
+        'paid' => ['processing', 'cancelled'],
+        'processing' => ['shipped', 'cancelled'],
+        'shipped' => [],
+        'cancelled' => [],
+    ];
+
     protected $fillable = [
         'order_number',
         'user_id',
