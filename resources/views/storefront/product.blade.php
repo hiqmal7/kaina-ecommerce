@@ -1,113 +1,139 @@
 @extends('layouts.app')
 
-@section('title', $product->name.' — KAINA')
-
 @section('content')
-    <div class="grid gap-8 lg:grid-cols-2">
-        <div>
-            @if ($product->images->isNotEmpty())
-                <div class="aspect-[3/4] overflow-hidden bg-neutral-100">
-                    <img id="main-image" src="{{ asset('storage/'.$product->images->first()->image_path) }}"
-                         alt="{{ $product->name }}" class="h-full w-full object-cover">
-                </div>
-                @if ($product->images->count() > 1)
-                    <div class="mt-3 flex gap-2">
-                        @foreach ($product->images as $image)
-                            <button type="button" class="h-16 w-16 overflow-hidden border border-neutral-200"
-                                    onclick="document.getElementById('main-image').src='{{ asset('storage/'.$image->image_path) }}'">
-                                <img src="{{ asset('storage/'.$image->image_path) }}" alt=""
-                                     class="h-full w-full object-cover">
-                            </button>
-                        @endforeach
-                    </div>
-                @endif
-            @else
-                <div class="flex aspect-[3/4] items-center justify-center bg-neutral-100 text-sm text-neutral-400">
-                    {{ $product->category->name }}
+    @php
+        $variants = $product->variants->map(fn ($v) => [
+            'id' => $v->id,
+            'color' => $v->color,
+            'color_hex' => $v->color_hex,
+            'size' => $v->size,
+            'stock' => (int) $v->stock,
+            'price' => (int) $v->effectivePrice(),
+        ])->values();
+
+        $colors = $variants->unique('color')->values();
+        $sizes = ['S', 'M', 'L', 'XL'];
+        $first = $variants->firstWhere('stock', '>', 0) ?? $variants->first();
+    @endphp
+
+    <div
+        class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12"
+        x-data="{
+            variants: @js($variants),
+            color: @js($first['color'] ?? null),
+            size: @js($first['size'] ?? 'M'),
+            photo: 0,
+            match() {
+                return this.variants.find(v => v.color === this.color && v.size === this.size) ?? null;
+            },
+            hasStock(s) {
+                const v = this.variants.find(item => item.color === this.color && item.size === s);
+                return Boolean(v && v.stock > 0);
+            },
+            pickColor(c) {
+                this.color = c;
+                if (!this.hasStock(this.size)) {
+                    const next = this.variants.find(v => v.color === c && v.stock > 0);
+                    if (next) this.size = next.size;
+                }
+            }
+        }"
+    >
+        <div class="lg:col-span-7">
+            <div class="aspect-[3/4] overflow-hidden bg-zinc-100">
+                @foreach($product->images as $i => $img)
+                    <img
+                        x-show="photo === {{ $i }}"
+                        src="{{ asset('storage/' . $img->image_path) }}"
+                        alt="{{ $product->name }}"
+                        class="h-full w-full object-cover"
+                    >
+                @endforeach
+            </div>
+
+            @if($product->images->count() > 1)
+                <div class="mt-3 flex gap-2">
+                    @foreach($product->images as $i => $img)
+                        <button
+                            type="button"
+                            @click="photo = {{ $i }}"
+                            class="h-16 w-12 overflow-hidden border"
+                            :class="photo === {{ $i }} ? 'border-zinc-900' : 'border-zinc-200'"
+                        >
+                            <img src="{{ asset('storage/' . $img->image_path) }}" alt="" class="h-full w-full object-cover">
+                        </button>
+                    @endforeach
                 </div>
             @endif
         </div>
 
-        <div x-data="productPicker()" class="flex flex-col">
-            <p class="text-sm uppercase tracking-wider text-neutral-500">{{ $product->category->name }}</p>
-            <h1 class="mt-1 text-2xl font-semibold">{{ $product->name }}</h1>
-            <p class="mt-2 text-xl" x-text="priceLabel"></p>
+        <div class="lg:col-span-5">
+            <p class="text-xs uppercase tracking-wider text-zinc-500">{{ $product->category?->name }}</p>
+            <h1 class="mt-1 text-2xl font-normal">{{ $product->name }}</h1>
+            <p class="mt-2 text-sm tabular-nums text-zinc-700">@money($product->base_price)</p>
 
-            @if ($variants->isNotEmpty())
-                <div class="mt-6">
-                    <p class="mb-2 text-sm font-medium">Warna</p>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach ($variants->unique('color') as $variant)
-                            <button type="button"
-                                    class="flex items-center gap-2 rounded-sm border px-3 py-1.5 text-sm"
-                                    :class="color === '{{ $variant->color }}' ? 'border-neutral-900' : 'border-neutral-200'"
-                                    @click="color = '{{ $variant->color }}'; size = null; variantId = null; stock = null">
-                                <span class="h-3.5 w-3.5 rounded-full border border-neutral-200"
-                                      style="background-color: {{ $variant->color_hex }}"></span>
-                                {{ $variant->color }}
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div class="mt-4">
-                    <p class="mb-2 text-sm font-medium">Ukuran</p>
-                    <div class="flex flex-wrap gap-2">
-                        @foreach ($variants as $variant)
-                            <button type="button"
-                                    class="rounded-sm border px-3 py-1.5 text-sm disabled:opacity-40"
-                                    :disabled="color !== '{{ $variant->color }}' || {{ $variant->stock }} < 1"
-                                    :class="size === '{{ $variant->size }}' && color === '{{ $variant->color }}' ? 'border-neutral-900 bg-neutral-900 text-white' : 'border-neutral-200'"
-                                    @click="select('{{ $variant->color }}', '{{ $variant->size }}', {{ $variant->price_override ?? $product->base_price }}, {{ $variant->stock }}, {{ $variant->id }})">
-                                    {{ $variant->size }}
-                            </button>
-                        @endforeach
-                    </div>
-                    <p class="mt-2 text-sm text-neutral-500" x-show="stock !== null"
-                       x-text="stock > 0 ? stock + ' tersedia' : 'Habis'"></p>
-                </div>
-
-                <form method="POST" action="{{ route('cart.items.store') }}" class="mt-6">
-                    @csrf
-                    <input type="hidden" name="product_variant_id" x-model="variantId">
-                    <input type="hidden" name="qty" value="1">
-                    <button type="submit"
-                            class="w-full rounded-sm bg-neutral-900 px-4 py-3 text-sm text-white hover:bg-neutral-700 disabled:opacity-40"
-                            :disabled="!size">
-                        Tambah ke Keranjang
-                    </button>
-                </form>
+            @if($product->description)
+                <p class="mt-4 text-sm leading-relaxed text-zinc-600">{{ $product->description }}</p>
             @endif
 
-            <div class="mt-8 border-t border-neutral-200 pt-6 text-sm leading-relaxed text-neutral-600">
-                <p>{!! nl2br(e($product->description)) !!}</p>
-                @if ($product->material_care)
-                    <p class="mt-3 text-neutral-500"><span class="font-medium text-neutral-700">Material & perawatan:</span><br>
-                        {!! nl2br(e($product->material_care)) !!}</p>
-                @endif
+            @if($colors->isNotEmpty())
+                <div class="mt-6">
+                    <p class="text-xs uppercase tracking-wider text-zinc-500">Color: <span class="text-zinc-900" x-text="color"></span></p>
+                    <div class="mt-2 flex gap-2">
+                        @foreach($colors as $c)
+                            <button
+                                type="button"
+                                @click="pickColor(@js($c['color']))"
+                                class="h-6 w-6 rounded-full border p-0.5"
+                                :class="color === @js($c['color']) ? 'border-zinc-900' : 'border-zinc-300'"
+                                title="{{ $c['color'] }}"
+                            >
+                                <span class="block h-full w-full rounded-full" style="background-color: {{ $c['color_hex'] }}"></span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            <div class="mt-6">
+                <div class="flex justify-between text-xs uppercase tracking-wider text-zinc-500">
+                    <span>Size</span>
+                    <span x-text="match() ? `Stock: ${match().stock}` : 'Out of stock'"></span>
+                </div>
+                <div class="mt-2 grid grid-cols-4 gap-2">
+                    @foreach($sizes as $s)
+                        <button
+                            type="button"
+                            @click="size = '{{ $s }}'"
+                            :disabled="!hasStock('{{ $s }}')"
+                            class="border py-2 text-xs uppercase disabled:opacity-35"
+                            :class="size === '{{ $s }}' ? 'border-zinc-900 bg-zinc-900 text-white' : 'border-zinc-300'"
+                        >
+                            {{ $s }}
+                        </button>
+                    @endforeach
+                </div>
             </div>
+
+            <form method="POST" action="{{ route('cart.items.store') }}" class="mt-6">
+                @csrf
+                <input type="hidden" name="product_variant_id" :value="match()?.id ?? ''">
+                <input type="hidden" name="qty" value="1">
+                <button
+                    type="submit"
+                    :disabled="!hasStock(size)"
+                    class="w-full bg-zinc-900 py-3 text-xs uppercase tracking-widest text-white disabled:bg-zinc-300"
+                >
+                    Add to Cart
+                </button>
+            </form>
+
+            @if($product->material_care)
+                <div class="mt-8 border-t border-zinc-200 pt-4 text-xs text-zinc-600">
+                    <p class="uppercase tracking-wider text-zinc-900">Material &amp; Care</p>
+                    <p class="mt-1.5 leading-relaxed">{{ $product->material_care }}</p>
+                </div>
+            @endif
         </div>
     </div>
-
-    <script>
-        function productPicker() {
-            return {
-                color: @js($variants->first()?->color),
-                size: null,
-                variantId: null,
-                price: @js($product->base_price),
-                stock: null,
-                get priceLabel() {
-                    return 'Rp ' + Number(this.price).toLocaleString('id-ID');
-                },
-                select(color, size, price, stock, variantId) {
-                    this.color = color;
-                    this.size = size;
-                    this.variantId = variantId;
-                    this.price = price;
-                    this.stock = stock;
-                },
-            };
-        }
-    </script>
 @endsection
